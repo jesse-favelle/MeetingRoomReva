@@ -1,4 +1,4 @@
-# Roomly — Meeting Room Booking
+#  Meeting Room Booking
 
 A small .NET 11 and SQLite meeting-room booking app with a plain JavaScript frontend. The database is created on first run and seeded with three rooms: Cedar, Willow, and Maple.
 
