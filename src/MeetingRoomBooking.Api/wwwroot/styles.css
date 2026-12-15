@@ -1,0 +1,85 @@
+:root {
+  color-scheme: light;
+  font-family: Inter, ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+  color: #17233c;
+  background: #f5f7fb;
+  font-synthesis: none;
+  text-rendering: optimizeLegibility;
+  -webkit-font-smoothing: antialiased;
+  --muted: #78839a;
+  --line: #e8ebf2;
+  --accent: #6157e8;
+}
+
+* { box-sizing: border-box; }
+
+body {
+  min-width: 320px;
+  min-height: 100vh;
+  margin: 0;
+  background: radial-gradient(ellipse at 75% 4%, #ecebff 0, transparent 34rem), #f5f7fb;
+}
+
+button, input, select { font: inherit; }
+
+.shell { max-width: 1120px; margin: 0 auto; padding: 48px 36px 28px; }
+
+.eyebrow { margin: 0 0 10px; color: var(--accent); font-size: 10px; font-weight: 800; letter-spacing: 1.65px; }
+
+.booking-layout { display: grid; grid-template-columns: minmax(310px, 0.88fr) minmax(390px, 1.12fr); gap: 22px; align-items: start; }
+.booking-card, .meetings-panel { border: 1px solid #edf0f5; border-radius: 17px; background: rgba(255,255,255,.92); box-shadow: 0 14px 40px rgba(37, 45, 80, .045); }
+.booking-card { padding: 24px; }
+.meetings-panel { min-height: 370px; padding: 24px; }
+.section-heading { display: flex; align-items: center; justify-content: space-between; margin-bottom: 22px; }
+.section-heading .eyebrow { margin-bottom: 5px; }
+.section-heading h2 { margin: 0; font-size: 20px; letter-spacing: -.5px; }
+
+.booking-card label { display: block; margin: 15px 0 7px; color: #47536b; font-size: 11px; font-weight: 650; }
+.booking-card input, .booking-card select, .date-filter input { width: 100%; min-height: 41px; border: 1px solid var(--line); border-radius: 9px; outline: none; background: #fff; color: #202b42; padding: 0 11px; font-size: 12px; transition: border-color .15s, box-shadow .15s; }
+.booking-card input:focus, .booking-card select:focus, .date-filter input:focus { border-color: #9c96f4; box-shadow: 0 0 0 3px #efeeff; }
+.booking-card input::placeholder { color: #a7afbf; }
+.time-row { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+
+.primary-button { display: flex; width: 100%; align-items: center; justify-content: center; gap: 9px; margin-top: 20px; min-height: 44px; border: 0; border-radius: 10px; background: var(--accent); color: #fff; cursor: pointer; font-size: 12px; font-weight: 700; box-shadow: 0 6px 15px #6157e833; transition: background .15s, transform .15s; }
+.primary-button:hover:not(:disabled) { transform: translateY(-1px); background: #5147d6; }
+.primary-button:disabled { opacity: .6; cursor: wait; }
+.form-footnote { margin: 12px 0 0; color: #9aa3b5; font-size: 10px; text-align: center; }
+.message { min-height: 0; margin: 0; font-size: 11px; }
+.message:not(:empty) { margin-top: 12px; }
+.message.is-error { color: #bb394d; }
+.message.is-success { color: #26835e; }
+
+.list-heading { margin-bottom: 12px; }
+.meeting-filters { display: flex; gap: 8px; }
+.date-filter { width: 145px; }
+.date-filter input, .date-filter select { min-height: 36px; font-size: 11px; }
+.meetings-list { display: grid; gap: 10px; }
+.empty-state { display: flex; min-height: 255px; flex-direction: column; align-items: center; justify-content: center; gap: 8px; color: #a1aabc; font-size: 11px; }
+.empty-state strong { color: #657189; font-size: 13px; font-weight: 650; }
+.empty-icon { display: grid; width: 43px; height: 43px; margin-bottom: 6px; place-items: center; border-radius: 15px; background: #f4f3ff; color: #8c85ef; font-size: 23px; }
+.meeting-card { display: grid; grid-template-columns: 103px minmax(0, 1fr) auto; align-items: center; gap: 12px; padding: 13px 12px; border: 1px solid #edf0f5; border-radius: 12px; background: #fff; }
+.meeting-time { color: #6157e8; font-size: 10px; font-weight: 700; }
+.meeting-details h3 { margin: 0; color: #26324a; font-size: 12px; font-weight: 700; }
+.meeting-details p { margin: 4px 0 0; color: var(--muted); font-size: 10px; }
+.cancel-button { padding: 6px 8px; border: 0; border-radius: 7px; background: transparent; color: #9ba4b5; cursor: pointer; font-size: 10px; }
+.cancel-button:hover { background: #fff0f1; color: #bb394d; }
+.cancel-button:disabled { opacity: .5; cursor: wait; }
+.meeting-pagination { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin-top: 14px; padding-top: 12px; border-top: 1px solid var(--line); color: var(--muted); font-size: 10px; }
+.meeting-pagination[hidden] { display: none; }
+.meeting-pagination button { padding: 7px 10px; border: 1px solid var(--line); border-radius: 7px; background: white; color: #47536b; cursor: pointer; font-size: 10px; }
+.meeting-pagination button:disabled { color: #abb3c2; cursor: default; }
+
+footer { display: flex; align-items: center; justify-content: center; gap: 7px; padding-top: 25px; color: #a0a9ba; font-size: 10px; }
+.footer-dot { width: 6px; height: 6px; border-radius: 50%; background: #8b83f0; }
+.visually-hidden { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0, 0, 0, 0); white-space: nowrap; clip-path: inset(50%); }
+
+@media (max-width: 760px) {
+  .shell { padding: 24px 18px; }
+  .booking-layout { grid-template-columns: 1fr; }
+  .booking-card, .meetings-panel { padding: 20px; }
+}
+
+@media (max-width: 420px) {
+  .meeting-card { grid-template-columns: 1fr auto; gap: 7px; }
+  .meeting-time { grid-column: 1 / -1; }
+}

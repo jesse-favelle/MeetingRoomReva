@@ -1,0 +1,81 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#f5f7fb">
+  <title>Roomly — Meeting room bookings</title>
+  <link rel="stylesheet" href="/styles.css">
+  <script src="/api.js" defer></script>
+  <script src="/app.js" defer></script>
+</head>
+<body>
+  <main class="shell">
+    <section class="booking-layout" aria-label="Meeting room bookings">
+      <form class="booking-card" id="booking-form">
+        <div class="section-heading">
+          <div>
+            <p class="eyebrow">NEW RESERVATION</p>
+            <h2>Book a room</h2>
+          </div>
+        </div>
+
+        <label for="booking-name">Meeting name</label>
+        <input id="booking-name" name="name" type="text" maxlength="255" placeholder="e.g. Product sync" required>
+
+        <label for="booking-date">Day</label>
+        <input id="booking-date" name="date" type="date" required>
+
+        <div class="time-row">
+          <div>
+            <label for="start-time">Starts</label>
+            <input id="start-time" name="startTime" type="time" required>
+          </div>
+          <div>
+            <label for="end-time">Ends</label>
+            <input id="end-time" name="endTime" type="time" required>
+          </div>
+        </div>
+
+        <label for="room-id">Meeting room</label>
+        <select id="room-id" name="roomId" required>
+          <option value="">Loading rooms…</option>
+        </select>
+
+        <p id="form-message" class="message" role="status" aria-live="polite"></p>
+        <button class="primary-button" type="submit">Book this room <span aria-hidden="true">→</span></button>
+      </form>
+
+      <section class="meetings-panel">
+        <div class="section-heading list-heading">
+          <div>
+            <p class="eyebrow">THE PLAN</p>
+            <h2>Meetings</h2>
+          </div>
+          <div class="meeting-filters">
+            <label class="date-filter">
+              <span class="visually-hidden">Meeting date filter</span>
+              <select id="meeting-scope">
+                <option value="day">Selected day</option>
+                <option value="all">All meetings</option>
+              </select>
+            </label>
+            <label class="date-filter" id="meeting-day-filter">
+              <span class="visually-hidden">Show meetings for day</span>
+              <input id="list-date" type="date">
+            </label>
+          </div>
+        </div>
+        <p id="list-message" class="message" role="status" aria-live="polite"></p>
+        <div id="meetings-list" class="meetings-list" aria-live="polite"></div>
+        <nav id="meeting-pagination" class="meeting-pagination" aria-label="Meeting pages" hidden>
+          <button id="previous-page" type="button">Previous</button>
+          <span id="page-info"></span>
+          <button id="next-page" type="button">Next</button>
+        </nav>
+      </section>
+    </section>
+
+  </main>
+</body>
+</html>

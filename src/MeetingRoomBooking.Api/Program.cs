@@ -1,21 +1,34 @@
+using MeetingRoomBooking.Api.Data;
+using MeetingRoomBooking.Api.Repositories;
+using MeetingRoomBooking.Api.Services;
+using Microsoft.EntityFrameworkCore;
+
 var builder = WebApplication.CreateBuilder(args);
 
-// Add services to the container.
-
 builder.Services.AddControllers();
-// Learn more about configuring OpenAPI at https://aka.ms/aspnet/openapi
 builder.Services.AddOpenApi();
+builder.Services.AddDbContext<AppDbContext>(options =>
+    options.UseSqlite(builder.Configuration.GetConnectionString("Default")
+        ?? "Data Source=meeting-rooms.db;Default Timeout=30"));
+builder.Services.AddScoped<IBookingRepository, BookingRepository>();
+builder.Services.AddScoped<IRoomRepository, RoomRepository>();
+builder.Services.AddScoped<BookingService>();
+builder.Services.AddScoped<RoomService>();
 
 var app = builder.Build();
 
-// Configure the HTTP request pipeline.
 if (app.Environment.IsDevelopment())
 {
     app.MapOpenApi();
 }
 
-app.UseAuthorization();
+await DatabaseInitializer.InitializeAsync(app.Services);
 
+app.UseDefaultFiles();
+app.UseStaticFiles();
+app.UseAuthorization();
 app.MapControllers();
 
 app.Run();
+
+public partial class Program { }
