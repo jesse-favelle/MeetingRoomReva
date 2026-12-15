@@ -8,12 +8,13 @@ namespace MeetingRoomBooking.Api.Repositories;
 public sealed class BookingRepository(AppDbContext db) : IBookingRepository
 {
     public async Task<IReadOnlyList<Booking>> GetActivePageAsync(
-        DateOnly? date,
+        DateTime? startTime,
+        DateTime? endTime,
         int skip,
         int pageSize,
         CancellationToken cancellationToken)
     {
-        return await ActiveBookings(date)
+        return await ActiveBookings(startTime, endTime)
             .Include(booking => booking.Room)
             .OrderBy(booking => booking.StartTime)
             .ThenBy(booking => booking.Id)
@@ -22,8 +23,11 @@ public sealed class BookingRepository(AppDbContext db) : IBookingRepository
             .ToListAsync(cancellationToken);
     }
 
-    public Task<int> CountActiveAsync(DateOnly? date, CancellationToken cancellationToken) =>
-        ActiveBookings(date).CountAsync(cancellationToken);
+    public Task<int> CountActiveAsync(
+        DateTime? startTime,
+        DateTime? endTime,
+        CancellationToken cancellationToken) =>
+        ActiveBookings(startTime, endTime).CountAsync(cancellationToken);
 
     public Task<bool> HasOverlapAsync(
         int roomId,
@@ -36,14 +40,10 @@ public sealed class BookingRepository(AppDbContext db) : IBookingRepository
             booking.StartTime < endTime &&
             booking.EndTime > startTime, cancellationToken);
 
-    public async Task<IReadOnlyList<Booking>> FindActiveByNameAsync(
-        string name,
-        CancellationToken cancellationToken) =>
-        await db.Bookings
-            .Where(booking => booking.CancelledAt == null && booking.Name == name)
-            .OrderBy(booking => booking.Id)
-            .Take(2)
-            .ToListAsync(cancellationToken);
+    public Task<Booking?> FindActiveByIdAsync(Guid id, CancellationToken cancellationToken) =>
+        db.Bookings.SingleOrDefaultAsync(
+            booking => booking.Id == id && booking.CancelledAt == null,
+            cancellationToken);
 
     public async Task AddAsync(Booking booking, CancellationToken cancellationToken)
     {
@@ -66,15 +66,13 @@ public sealed class BookingRepository(AppDbContext db) : IBookingRepository
         sqliteException.SqliteExtendedErrorCode == 1811 &&
         sqliteException.Message.Contains("Booking overlaps an existing booking", StringComparison.Ordinal);
 
-    private IQueryable<Booking> ActiveBookings(DateOnly? date)
+    private IQueryable<Booking> ActiveBookings(DateTime? startTime, DateTime? endTime)
     {
         var query = db.Bookings.AsNoTracking()
             .Where(booking => booking.CancelledAt == null);
 
-        if (date is { } selectedDate)
+        if (startTime is { } start && endTime is { } end)
         {
-            var start = selectedDate.ToDateTime(TimeOnly.MinValue, DateTimeKind.Utc);
-            var end = start.AddDays(1);
             query = query.Where(booking => booking.StartTime >= start && booking.StartTime < end);
         }
 

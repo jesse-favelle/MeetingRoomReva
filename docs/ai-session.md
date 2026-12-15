@@ -217,3 +217,57 @@ can you link the architecure diagram to the readme
 ```text
 Can you copy all the commands I gave you in the session to the ai-session.md file and link to it from the readme
 ```
+
+## 13
+
+```text
+I'm getting this error when trying to book a room that starts 1:26 pm and ends at 11:29 pm A booking must start and end on the same UTC date.
+```
+
+## 14
+
+```text
+Times should be displayed as UTC
+```
+
+## 15
+
+```text
+I killed the process there
+```
+
+## 16
+
+```text
+can you move all the booking tests into one file
+```
+
+## 17
+
+```text
+The times displayed should be UTC so that if I book a room from 11:30 pm to 11:59 pm it shows up in the plan box. Can you also display the day that the room is booked to that entry
+```
+
+## 18
+
+```text
+Can you store these not using UTC but using the browser timezone and then when getting the meetings for that day use the timezone so that we don't miss a meeting that would show up the next day if using UTC
+```
+
+## 19
+
+```text
+When cancelling I'm getting this error More than one active booking has that name; cancellation is ambiguous.
+```
+
+## 20
+
+```text
+can you display the time/day in the browser timezone and not utc
+```
+
+## 21
+
+```text
+can you append this chat to the ai-session.md
+```

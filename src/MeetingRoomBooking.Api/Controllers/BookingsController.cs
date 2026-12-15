@@ -12,11 +12,31 @@ public sealed class BookingsController(BookingService bookings) : ControllerBase
     [HttpGet]
     public async Task<IActionResult> GetMeetings(
         [FromQuery] DateOnly? date,
+        [FromQuery] string? timeZone,
         [FromQuery, Range(1, int.MaxValue)] int page = 1,
         [FromQuery, Range(1, 100)] int pageSize = 20,
         CancellationToken cancellationToken = default)
     {
-        return Ok(await bookings.GetMeetingsAsync(date, page, pageSize, cancellationToken));
+        var selectedTimeZone = TimeZoneInfo.Utc;
+        if (date is not null && !string.IsNullOrWhiteSpace(timeZone))
+        {
+            try
+            {
+                selectedTimeZone = TimeZoneInfo.FindSystemTimeZoneById(timeZone);
+            }
+            catch (TimeZoneNotFoundException)
+            {
+                return BadRequest(new ApiErrorResponse(
+                    new ApiError("VALIDATION_ERROR", "timeZone must be a valid time zone identifier.")));
+            }
+            catch (InvalidTimeZoneException)
+            {
+                return BadRequest(new ApiErrorResponse(
+                    new ApiError("VALIDATION_ERROR", "timeZone must be a valid time zone identifier.")));
+            }
+        }
+
+        return Ok(await bookings.GetMeetingsAsync(date, selectedTimeZone, page, pageSize, cancellationToken));
     }
 
     [HttpPost("/meeting")]

@@ -99,20 +99,38 @@ public sealed class BookingInteractionTests : PageTest
         Assert.Equal(0, await Page.Locator(".topbar, .intro, .heading-icon").CountAsync());
         await Page.Locator("#booking-name").FillAsync("Design review");
         await Page.Locator("#booking-date").FillAsync("2026-01-15");
-        await Page.Locator("#start-time").FillAsync("10:00");
-        await Page.Locator("#end-time").FillAsync("11:00");
+        await Page.Locator("#start-time").FillAsync("23:30");
+        await Page.Locator("#end-time").FillAsync("23:59");
         await Page.Locator("#room-id").SelectOptionAsync("1");
         await Page.GetByRole(AriaRole.Button, new() { Name = "Book this room" }).ClickAsync();
 
         await Assertions.Expect(Page.GetByRole(AriaRole.Status).Filter(new() { HasText = "Your room is booked" }))
             .ToBeVisibleAsync();
         await Assertions.Expect(Page.GetByRole(AriaRole.Heading, new() { Name = "Design review" })).ToBeVisibleAsync();
+        var expectedStart = await Page.EvaluateAsync<string>(
+            "value => new Intl.DateTimeFormat(undefined, { hour: 'numeric', minute: '2-digit', timeZoneName: 'short' }).format(new Date(value))",
+            meetings[0].StartTime.ToString("O"));
+        var expectedEnd = await Page.EvaluateAsync<string>(
+            "value => new Intl.DateTimeFormat(undefined, { hour: 'numeric', minute: '2-digit', timeZoneName: 'short' }).format(new Date(value))",
+            meetings[0].EndTime.ToString("O"));
+        await Assertions.Expect(Page.Locator(".meeting-time").First).ToContainTextAsync(expectedStart);
+        await Assertions.Expect(Page.Locator(".meeting-time").First).ToContainTextAsync(expectedEnd);
+        var expectedDate = await Page.EvaluateAsync<string>(
+            "value => new Intl.DateTimeFormat(undefined, { weekday: 'short', year: 'numeric', month: 'short', day: 'numeric' }).format(new Date(value))",
+            meetings[0].StartTime.ToString("O"));
+        await Assertions.Expect(Page.Locator(".meeting-date").First).ToHaveTextAsync(expectedDate);
+        var dateQuery = new Uri(meetingRequests[^1]).Query;
+        Assert.Equal("2026-01-15", ReadQueryValue(dateQuery, "date"));
+        Assert.Equal(
+            await Page.EvaluateAsync<string>("Intl.DateTimeFormat().resolvedOptions().timeZone"),
+            ReadQueryValue(dateQuery, "timeZone"));
         Assert.Single(meetings);
         Assert.Equal("Cedar", meetings[0].RoomName);
 
         await Page.Locator("#meeting-scope").SelectOptionAsync("all");
         Assert.False(await Page.Locator("#meeting-day-filter").IsVisibleAsync());
         Assert.DoesNotContain("date=", meetingRequests[^1]);
+        Assert.DoesNotContain("timeZone=", meetingRequests[^1]);
         Assert.Contains("page=1", meetingRequests[^1]);
         await Assertions.Expect(Page.Locator("#page-info")).ToHaveTextAsync("Page 1 of 2 · 21 meetings");
         await Page.Locator("#next-page").ClickAsync();

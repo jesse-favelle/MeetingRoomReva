@@ -1,4 +1,10 @@
+const browserTimeZone = Intl.DateTimeFormat().resolvedOptions().timeZone;
+
 window.meetingApi = {
+  getTimeZone() {
+    return browserTimeZone;
+  },
+
   async request(path, options = {}) {
     const response = await fetch(path, {
       ...options,
@@ -20,7 +26,10 @@ window.meetingApi = {
 
   getMeetings(date, page = 1, pageSize = 20) {
     const query = new URLSearchParams({ page, pageSize });
-    if (date) query.set("date", date);
+    if (date) {
+      query.set("date", date);
+      query.set("timeZone", browserTimeZone);
+    }
     return this.request(`/meetings?${query}`);
   },
 
@@ -31,10 +40,10 @@ window.meetingApi = {
     });
   },
 
-  cancelMeeting(name) {
+  cancelMeeting(id) {
     return this.request("/meeting", {
       method: "DELETE",
-      body: JSON.stringify({ name })
+      body: JSON.stringify({ id })
     });
   }
 };

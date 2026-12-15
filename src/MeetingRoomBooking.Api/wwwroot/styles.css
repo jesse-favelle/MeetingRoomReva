@@ -60,7 +60,7 @@ button, input, select { font: inherit; }
 .meeting-card { display: grid; grid-template-columns: 103px minmax(0, 1fr) auto; align-items: center; gap: 12px; padding: 13px 12px; border: 1px solid #edf0f5; border-radius: 12px; background: #fff; }
 .meeting-time { color: #6157e8; font-size: 10px; font-weight: 700; }
 .meeting-details h3 { margin: 0; color: #26324a; font-size: 12px; font-weight: 700; }
-.meeting-details p { margin: 4px 0 0; color: var(--muted); font-size: 10px; }
+.meeting-details p, .meeting-date { display: block; margin: 4px 0 0; color: var(--muted); font-size: 10px; }
 .cancel-button { padding: 6px 8px; border: 0; border-radius: 7px; background: transparent; color: #9ba4b5; cursor: pointer; font-size: 10px; }
 .cancel-button:hover { background: #fff0f1; color: #bb394d; }
 .cancel-button:disabled { opacity: .5; cursor: wait; }

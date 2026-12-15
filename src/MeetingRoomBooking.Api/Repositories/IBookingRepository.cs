@@ -5,13 +5,14 @@ namespace MeetingRoomBooking.Api.Repositories;
 public interface IBookingRepository
 {
     Task<IReadOnlyList<Booking>> GetActivePageAsync(
-        DateOnly? date,
+        DateTime? startTime,
+        DateTime? endTime,
         int skip,
         int pageSize,
         CancellationToken cancellationToken);
-    Task<int> CountActiveAsync(DateOnly? date, CancellationToken cancellationToken);
+    Task<int> CountActiveAsync(DateTime? startTime, DateTime? endTime, CancellationToken cancellationToken);
     Task<bool> HasOverlapAsync(int roomId, DateTime startTime, DateTime endTime, CancellationToken cancellationToken);
-    Task<IReadOnlyList<Booking>> FindActiveByNameAsync(string name, CancellationToken cancellationToken);
+    Task<Booking?> FindActiveByIdAsync(Guid id, CancellationToken cancellationToken);
     Task AddAsync(Booking booking, CancellationToken cancellationToken);
     Task SaveChangesAsync(CancellationToken cancellationToken);
 }

@@ -63,6 +63,38 @@ public sealed class BookingsIntegrationTests
     }
 
     [Fact]
+    public async Task GetMeetings_FiltersUsingBrowserTimezoneAcrossUtcDateBoundary()
+    {
+        using var factory = new TestWebApplicationFactory();
+        using var client = factory.CreateClient();
+        var response = await client.PostAsJsonAsync("/meeting", new CreateMeetingRequest(
+            "Late local meeting",
+            DateTimeOffset.Parse("2026-01-16T07:30:00Z"),
+            DateTimeOffset.Parse("2026-01-16T07:59:00Z"),
+            1));
+        Assert.Equal(HttpStatusCode.Created, response.StatusCode);
+
+        var localDay = await client.GetFromJsonAsync<PagedMeetingsResponse>(
+            "/meetings?date=2026-01-15&timeZone=America%2FLos_Angeles");
+        var followingLocalDay = await client.GetFromJsonAsync<PagedMeetingsResponse>(
+            "/meetings?date=2026-01-16&timeZone=America%2FLos_Angeles");
+
+        Assert.Equal("Late local meeting", Assert.Single(localDay!.Items).Name);
+        Assert.Empty(followingLocalDay!.Items);
+    }
+
+    [Fact]
+    public async Task GetMeetings_RejectsUnknownTimezone()
+    {
+        using var factory = new TestWebApplicationFactory();
+        using var client = factory.CreateClient();
+
+        var response = await client.GetAsync("/meetings?date=2026-01-15&timeZone=Not_A_Time_Zone");
+
+        Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
+    }
+
+    [Fact]
     public async Task GetMeetings_WithoutDateReturnsAllMeetingsInPages()
     {
         using var factory = new TestWebApplicationFactory();
@@ -197,9 +229,10 @@ public sealed class BookingsIntegrationTests
     {
         using var factory = new TestWebApplicationFactory();
         using var client = factory.CreateClient();
-        await client.PostAsJsonAsync("/meeting", NewBooking("Weekly sync", "10:00", "11:00"));
+        var created = await client.PostAsJsonAsync("/meeting", NewBooking("Weekly sync", "10:00", "11:00"));
+        var meeting = await created.Content.ReadFromJsonAsync<MeetingResponse>();
 
-        var cancellation = await SendDelete(client, new { name = "Weekly sync" });
+        var cancellation = await SendDelete(client, new { id = meeting!.Id });
         var replacement = await client.PostAsJsonAsync("/meeting", NewBooking("Replacement", "10:00", "11:00"));
 
         Assert.Equal(HttpStatusCode.NoContent, cancellation.StatusCode);
@@ -217,23 +250,41 @@ public sealed class BookingsIntegrationTests
     {
         using var factory = new TestWebApplicationFactory();
         using var client = factory.CreateClient();
-        await client.PostAsJsonAsync("/meeting", NewBooking("One-time", "10:00", "11:00"));
+        var created = await client.PostAsJsonAsync("/meeting", NewBooking("One-time", "10:00", "11:00"));
+        var meeting = await created.Content.ReadFromJsonAsync<MeetingResponse>();
 
         Assert.Equal(HttpStatusCode.NoContent,
-            (await SendDelete(client, new { name = "One-time" })).StatusCode);
+            (await SendDelete(client, new { id = meeting!.Id })).StatusCode);
         Assert.Equal(HttpStatusCode.NotFound,
-            (await SendDelete(client, new { name = "One-time" })).StatusCode);
+            (await SendDelete(client, new { id = meeting.Id })).StatusCode);
         Assert.Single(await ReadBookings(factory));
     }
 
     [Fact]
-    public async Task DeleteMeeting_ReturnsNotFoundForUnknownName()
+    public async Task CancelMeeting_CancelsOnlyTheSelectedBookingWhenNamesAreRepeated()
+    {
+        using var factory = new TestWebApplicationFactory();
+        using var client = factory.CreateClient();
+        var firstResponse = await client.PostAsJsonAsync("/meeting", NewBooking("Daily sync", "10:00", "11:00"));
+        var secondResponse = await client.PostAsJsonAsync("/meeting", NewBooking("Daily sync", "12:00", "13:00"));
+        var first = await firstResponse.Content.ReadFromJsonAsync<MeetingResponse>();
+        var second = await secondResponse.Content.ReadFromJsonAsync<MeetingResponse>();
+
+        var cancellation = await SendDelete(client, new { id = first!.Id });
+        var activeMeetings = await client.GetFromJsonAsync<PagedMeetingsResponse>($"/meetings?date={Day}");
+
+        Assert.Equal(HttpStatusCode.NoContent, cancellation.StatusCode);
+        Assert.Equal(second!.Id, Assert.Single(activeMeetings!.Items).Id);
+    }
+
+    [Fact]
+    public async Task CancelMeeting_ReturnsNotFoundForUnknownId()
     {
         using var factory = new TestWebApplicationFactory();
         using var client = factory.CreateClient();
 
         Assert.Equal(HttpStatusCode.NotFound,
-            (await SendDelete(client, new { name = "Missing" })).StatusCode);
+            (await SendDelete(client, new { id = Guid.NewGuid() })).StatusCode);
     }
 
     [Fact]
@@ -253,6 +304,40 @@ public sealed class BookingsIntegrationTests
         Assert.Equal(DateTimeKind.Utc, meeting!.StartTime.Kind);
         Assert.Equal(DateTimeOffset.Parse("2026-01-15T10:00:00Z").UtcDateTime, meeting.StartTime);
         Assert.Equal(DateTimeOffset.Parse("2026-01-15T11:00:00Z").UtcDateTime, meeting.EndTime);
+    }
+
+    [Fact]
+    public async Task CreateMeeting_ValidatesSameDayInProvidedTimezone()
+    {
+        using var factory = new TestWebApplicationFactory();
+        using var client = factory.CreateClient();
+
+        var response = await client.PostAsJsonAsync("/meeting", new CreateMeetingRequest(
+            "Late local meeting",
+            DateTimeOffset.Parse("2026-01-16T07:30:00Z"),
+            DateTimeOffset.Parse("2026-01-16T07:59:00Z"),
+            1,
+            "America/Los_Angeles"));
+
+        Assert.Equal(HttpStatusCode.Created, response.StatusCode);
+    }
+
+    [Fact]
+    public async Task CreateMeeting_AllowsCrossUtcDateBoundaryOnSameLocalDate()
+    {
+        using var factory = new TestWebApplicationFactory();
+        using var client = factory.CreateClient();
+
+        var response = await client.PostAsJsonAsync("/meeting", new CreateMeetingRequest(
+            "Late evening",
+            DateTimeOffset.Parse("2026-01-15T13:26:00-05:00"),
+            DateTimeOffset.Parse("2026-01-15T23:29:00-05:00"),
+            1));
+
+        Assert.Equal(HttpStatusCode.Created, response.StatusCode);
+        var meeting = await response.Content.ReadFromJsonAsync<MeetingResponse>();
+        Assert.Equal(DateTimeOffset.Parse("2026-01-15T18:26:00Z").UtcDateTime, meeting!.StartTime);
+        Assert.Equal(DateTimeOffset.Parse("2026-01-16T04:29:00Z").UtcDateTime, meeting.EndTime);
     }
 
     [Fact]
@@ -304,6 +389,142 @@ public sealed class BookingsIntegrationTests
         }
     }
 
+    [Fact]
+    public async Task ConcurrentOverlappingRequests_OnlyOneBookingIsCreated()
+    {
+        using var factory = new TestWebApplicationFactory();
+        using var client = factory.CreateClient();
+        var request = NewBooking("Concurrent meeting", "10:00", "11:00");
+        var barrier = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+
+        async Task<HttpResponseMessage> SendBooking()
+        {
+            await barrier.Task;
+            return await client.PostAsJsonAsync("/meeting", request);
+        }
+
+        var firstRequest = SendBooking();
+        var secondRequest = SendBooking();
+        barrier.SetResult();
+        var responses = await Task.WhenAll(firstRequest, secondRequest);
+
+        Assert.Equal(1, responses.Count(response => response.StatusCode == HttpStatusCode.Created));
+        Assert.Equal(1, responses.Count(response => response.StatusCode == HttpStatusCode.Conflict));
+        Assert.Equal(1, await ReadBookingCount(factory));
+        Assert.Single(await ReadBookings(factory), booking => booking.CancelledAt is null);
+    }
+
+    [Fact]
+    public async Task ConcurrentAdjacentBookings_BothSucceed()
+    {
+        using var factory = new TestWebApplicationFactory();
+        using var client = factory.CreateClient();
+        var responses = await SendBookingsTogether(client,
+        [
+            NewBooking("First", "10:00", "11:00"),
+            NewBooking("Second", "11:00", "12:00")
+        ]);
+
+        Assert.All(responses, response => Assert.Equal(HttpStatusCode.Created, response.StatusCode));
+        Assert.Equal(2, await ReadBookingCount(factory));
+    }
+
+    [Fact]
+    public async Task ConcurrentBookingsInDifferentRooms_BothSucceed()
+    {
+        using var factory = new TestWebApplicationFactory();
+        using var client = factory.CreateClient();
+        var responses = await SendBookingsTogether(client,
+        [
+            NewBooking("Cedar", "10:00", "11:00", roomId: 1),
+            NewBooking("Willow", "10:00", "11:00", roomId: 2)
+        ]);
+
+        Assert.All(responses, response => Assert.Equal(HttpStatusCode.Created, response.StatusCode));
+        Assert.Equal(2, await ReadBookingCount(factory));
+    }
+
+    [Fact]
+    public async Task ManyConcurrentOverlappingRequests_OnlyOneBookingIsSaved()
+    {
+        using var factory = new TestWebApplicationFactory();
+        using var client = factory.CreateClient();
+        var requests = Enumerable.Range(1, 8)
+            .Select(index => NewBooking($"Concurrent {index}", "10:00", "11:00"))
+            .ToArray();
+
+        var responses = await SendBookingsTogether(client, requests);
+
+        Assert.Single(responses, response => response.StatusCode == HttpStatusCode.Created);
+        Assert.Equal(7, responses.Count(response => response.StatusCode == HttpStatusCode.Conflict));
+        Assert.Equal(1, await ReadBookingCount(factory));
+    }
+
+    [Fact]
+    public async Task ConcurrentCancellationAndCreation_NeverLeavesOverlappingActiveBookings()
+    {
+        using var factory = new TestWebApplicationFactory();
+        using var client = factory.CreateClient();
+        var originalResponse = await client.PostAsJsonAsync("/meeting", NewBooking("Original", "10:00", "11:00"));
+        var original = await originalResponse.Content.ReadFromJsonAsync<MeetingResponse>();
+
+        var barrier = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+
+        async Task<HttpResponseMessage> CancelAfterBarrier()
+        {
+            await barrier.Task;
+            return await client.SendAsync(new HttpRequestMessage(HttpMethod.Delete, "/meeting")
+            {
+                Content = JsonContent.Create(new { id = original!.Id })
+            });
+        }
+
+        async Task<HttpResponseMessage> CreateAfterBarrier()
+        {
+            await barrier.Task;
+            return await client.PostAsJsonAsync("/meeting", NewBooking("Replacement", "10:00", "11:00"));
+        }
+
+        var cancellationTask = CancelAfterBarrier();
+        var creationTask = CreateAfterBarrier();
+        barrier.SetResult();
+        var cancellation = await cancellationTask;
+        var creation = await creationTask;
+
+        Assert.Equal(HttpStatusCode.NoContent, cancellation.StatusCode);
+        Assert.True(creation.StatusCode is HttpStatusCode.Created or HttpStatusCode.Conflict);
+
+        using var scope = factory.Services.CreateScope();
+        var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
+        var activeBookings = await db.Bookings
+            .Where(booking => booking.CancelledAt == null)
+            .ToListAsync();
+        Assert.True(activeBookings.Count <= 1);
+        Assert.Equal(creation.StatusCode == HttpStatusCode.Created ? 1 : 0, activeBookings.Count);
+    }
+
+    private static async Task<HttpResponseMessage[]> SendBookingsTogether(
+        HttpClient client,
+        IReadOnlyList<CreateMeetingRequest> requests)
+    {
+        var barrier = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var tasks = requests.Select(async request =>
+        {
+            await barrier.Task;
+            return await client.PostAsJsonAsync("/meeting", request);
+        }).ToArray();
+
+        barrier.SetResult();
+        return await Task.WhenAll(tasks);
+    }
+
+    private static async Task<int> ReadBookingCount(TestWebApplicationFactory factory)
+    {
+        using var scope = factory.Services.CreateScope();
+        var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
+        return await db.Bookings.CountAsync();
+    }
+
     private static Task<HttpResponseMessage> SendDelete(HttpClient client, object body) =>
         client.SendAsync(new HttpRequestMessage(HttpMethod.Delete, "/meeting")
         {
@@ -336,7 +557,8 @@ public sealed class BookingsIntegrationTests
         string Name,
         DateTimeOffset StartDateTime,
         DateTimeOffset EndDateTime,
-        int RoomId);
+        int RoomId,
+        string? TimeZone = null);
 
     private sealed record PagedMeetingsResponse(
         List<MeetingResponse> Items,

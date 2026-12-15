@@ -39,15 +39,15 @@ dotnet test tests/MeetingRoomBooking.FrontendTests
 | --- | --- | --- |
 | `GET` | `/rooms` | List the seeded meeting rooms |
 | `GET` | `/meetings` | List active bookings across all days, paginated |
-| `GET` | `/meetings?date=2026-01-15` | List active bookings for a UTC calendar day, paginated |
+| `GET` | `/meetings?date=2026-01-15&timeZone=America/Los_Angeles` | List active bookings for a calendar day in the specified time zone, paginated |
 | `POST` | `/meeting` | Create a booking |
-| `DELETE` | `/meeting` | Cancel a booking by its exact name |
+| `DELETE` | `/meeting` | Cancel a booking by its unique ID |
 
-Meeting results include `items`, `page`, `pageSize`, `totalItems`, and `totalPages`. Pages start at 1; `pageSize` defaults to 20 and is capped at 100. Add `date` to filter before paginating. Results sort by start time, then booking ID.
+Meeting results include `items`, `page`, `pageSize`, `totalItems`, and `totalPages`. Pages start at 1; `pageSize` defaults to 20 and is capped at 100. Add `date` to filter before paginating. The frontend supplies its browser time zone, so a selected local calendar day includes bookings whose stored UTC start falls on the adjacent UTC day. If `timeZone` is omitted, filtering uses UTC. Results sort by start time, then booking ID.
 
 ```text
 GET /meetings?page=1&pageSize=20
-GET /meetings?date=2026-01-15&page=2&pageSize=10
+GET /meetings?date=2026-01-15&timeZone=America/Los_Angeles&page=2&pageSize=10
 ```
 
 Example request:
@@ -57,13 +57,14 @@ Example request:
   "name": "Product planning",
   "startDateTime": "2026-01-15T10:00:00Z",
   "endDateTime": "2026-01-15T11:00:00Z",
-  "roomId": 1
+  "roomId": 1,
+  "timeZone": "America/Los_Angeles"
 }
 ```
 
-`POST /meeting` returns `201` on success, `400` for invalid input, and `409` when the selected room is already booked. Timestamps are accepted as ISO-8601 values and stored in UTC. A booking must start and finish on the same UTC calendar date. Cancellation marks a booking as cancelled rather than deleting it; cancelled records remain available in the database, but are excluded from meeting lists and no longer reserve their time.
+`POST /meeting` returns `201` on success, `400` for invalid input, and `409` when the selected room is already booked. Timestamps are accepted as ISO-8601 values and stored in UTC. The optional `timeZone` field lets the API validate that the booking starts and ends on the same browser-local date. Cancellation marks a booking as cancelled rather than deleting it; cancelled records remain available in the database, but are excluded from meeting lists and no longer reserve their time.
 
-The delete request body is `{"name":"Product planning"}`. Since names are not unique, cancellation returns `409` if multiple active bookings share that exact name.
+Cancel a booking by its unique ID with `{"id":"<booking-id>"}`. Names can repeat, so the UI targets the selected booking ID rather than relying on its name.
 
 ## Concurrency approach and trade-offs
 

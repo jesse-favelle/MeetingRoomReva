@@ -28,7 +28,17 @@ function showMessage(element, text, isError = false) {
 function formatTime(value) {
   return new Intl.DateTimeFormat(undefined, {
     hour: "numeric",
-    minute: "2-digit"
+    minute: "2-digit",
+    timeZoneName: "short"
+  }).format(new Date(value));
+}
+
+function formatDay(value) {
+  return new Intl.DateTimeFormat(undefined, {
+    weekday: "short",
+    year: "numeric",
+    month: "short",
+    day: "numeric"
   }).format(new Date(value));
 }
 
@@ -58,9 +68,17 @@ function renderMeetings(meetings) {
     details.className = "meeting-details";
     const title = document.createElement("h3");
     title.textContent = meeting.name;
+    const date = document.createElement("time");
+    date.className = "meeting-date";
+    date.dateTime = meeting.startTime;
+    const start = new Date(meeting.startTime);
+    const end = new Date(meeting.endTime);
+    date.textContent = start.toDateString() === end.toDateString()
+      ? formatDay(meeting.startTime)
+      : `${formatDay(meeting.startTime)} – ${formatDay(meeting.endTime)}`;
     const room = document.createElement("p");
     room.textContent = meeting.roomName;
-    details.append(title, room);
+    details.append(title, date, room);
     const cancel = document.createElement("button");
     cancel.type = "button";
     cancel.className = "cancel-button";
@@ -69,7 +87,7 @@ function renderMeetings(meetings) {
     cancel.addEventListener("click", async () => {
       cancel.disabled = true;
       try {
-        await window.meetingApi.cancelMeeting(meeting.name);
+        await window.meetingApi.cancelMeeting(meeting.id);
         showMessage(listMessage, "Meeting cancelled.");
         await loadMeetings();
       } catch (error) {
@@ -148,7 +166,8 @@ form.addEventListener("submit", async (event) => {
   const values = new FormData(form);
   const start = `${values.get("date")}T${values.get("startTime")}`;
   const end = `${values.get("date")}T${values.get("endTime")}`;
-  if (new Date(end) <= new Date(start)) {
+  const startInstant = new Date(start);
+  if (new Date(end) <= startInstant) {
     showMessage(formMessage, "End time must be later than start time.", true);
     return;
   }
@@ -158,9 +177,10 @@ form.addEventListener("submit", async (event) => {
   try {
     await window.meetingApi.createMeeting({
       name: values.get("name").trim(),
-      startDateTime: new Date(start).toISOString(),
+      startDateTime: startInstant.toISOString(),
       endDateTime: new Date(end).toISOString(),
-      roomId: Number(values.get("roomId"))
+      roomId: Number(values.get("roomId")),
+      timeZone: window.meetingApi.getTimeZone()
     });
     showMessage(formMessage, "Your room is booked. See you there!");
     form.elements.name.value = "";

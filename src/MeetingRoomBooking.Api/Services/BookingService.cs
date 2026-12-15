@@ -10,15 +10,17 @@ public sealed class BookingService(
 {
     public async Task<PagedResponse<BookingResponse>> GetMeetingsAsync(
         DateOnly? date,
+        TimeZoneInfo timeZone,
         int page,
         int pageSize,
         CancellationToken cancellationToken)
     {
-        var totalItems = await bookings.CountActiveAsync(date, cancellationToken);
+        var (startTime, endTime) = GetUtcDateRange(date, timeZone);
+        var totalItems = await bookings.CountActiveAsync(startTime, endTime, cancellationToken);
         var offset = (long)(page - 1) * pageSize;
         IReadOnlyList<Booking> records = offset > int.MaxValue
             ? Array.Empty<Booking>()
-            : await bookings.GetActivePageAsync(date, (int)offset, pageSize, cancellationToken);
+            : await bookings.GetActivePageAsync(startTime, endTime, (int)offset, pageSize, cancellationToken);
         var items = records.Select(ToResponse).ToArray();
         var totalPages = (int)Math.Ceiling((double)totalItems / pageSize);
 
@@ -55,10 +57,34 @@ public sealed class BookingService(
                 BookingOperationError.Validation, "EndDateTime must be later than StartDateTime.");
         }
 
-        if (startUtc.Date != endUtc.Date)
+        var startLocalDate = start.Date;
+        var endLocalDate = end.Date;
+        if (!string.IsNullOrWhiteSpace(request.TimeZone))
+        {
+            TimeZoneInfo bookingTimeZone;
+            try
+            {
+                bookingTimeZone = TimeZoneInfo.FindSystemTimeZoneById(request.TimeZone);
+            }
+            catch (TimeZoneNotFoundException)
+            {
+                return BookingOperationResult<BookingResponse>.Fail(
+                    BookingOperationError.Validation, "TimeZone must be a valid time zone identifier.");
+            }
+            catch (InvalidTimeZoneException)
+            {
+                return BookingOperationResult<BookingResponse>.Fail(
+                    BookingOperationError.Validation, "TimeZone must be a valid time zone identifier.");
+            }
+
+            startLocalDate = TimeZoneInfo.ConvertTime(start, bookingTimeZone).Date;
+            endLocalDate = TimeZoneInfo.ConvertTime(end, bookingTimeZone).Date;
+        }
+
+        if (startLocalDate != endLocalDate)
         {
             return BookingOperationResult<BookingResponse>.Fail(
-                BookingOperationError.Validation, "A booking must start and end on the same UTC date.");
+                BookingOperationError.Validation, "A booking must start and end on the same date in its time zone.");
         }
 
         if (request.Name.Length > 255)
@@ -107,29 +133,38 @@ public sealed class BookingService(
         CancelBookingRequest request,
         CancellationToken cancellationToken)
     {
-        if (string.IsNullOrWhiteSpace(request.Name))
+        if (request.Id == Guid.Empty)
         {
             return BookingOperationResult<bool>.Fail(
-                BookingOperationError.Validation, "Name is required.");
+                BookingOperationError.Validation, "Id is required.");
         }
 
-        var matches = await bookings.FindActiveByNameAsync(request.Name, cancellationToken);
-        if (matches.Count == 0)
+        var booking = await bookings.FindActiveByIdAsync(request.Id, cancellationToken);
+        if (booking is null)
         {
             return BookingOperationResult<bool>.Fail(
-                BookingOperationError.BookingNotFound, "No active booking has that name.");
+                BookingOperationError.BookingNotFound, "No active booking has that ID.");
         }
 
-        if (matches.Count > 1)
-        {
-            return BookingOperationResult<bool>.Fail(
-                BookingOperationError.Conflict,
-                "More than one active booking has that name; cancellation is ambiguous.");
-        }
-
-        matches[0].CancelledAt = DateTime.UtcNow;
+        booking.CancelledAt = DateTime.UtcNow;
         await bookings.SaveChangesAsync(cancellationToken);
         return BookingOperationResult<bool>.Success(true);
+    }
+
+    private static (DateTime? Start, DateTime? End) GetUtcDateRange(
+        DateOnly? date,
+        TimeZoneInfo timeZone)
+    {
+        if (date is not { } selectedDate)
+        {
+            return (null, null);
+        }
+
+        var localStart = selectedDate.ToDateTime(TimeOnly.MinValue, DateTimeKind.Unspecified);
+        var localEnd = selectedDate.AddDays(1).ToDateTime(TimeOnly.MinValue, DateTimeKind.Unspecified);
+        return (
+            TimeZoneInfo.ConvertTimeToUtc(localStart, timeZone),
+            TimeZoneInfo.ConvertTimeToUtc(localEnd, timeZone));
     }
 
     private static BookingResponse ToResponse(Booking booking) =>

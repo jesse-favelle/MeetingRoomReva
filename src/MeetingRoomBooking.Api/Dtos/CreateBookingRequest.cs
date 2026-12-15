@@ -10,4 +10,5 @@ public sealed class CreateBookingRequest
     public DateTimeOffset? StartDateTime { get; init; }
     public DateTimeOffset? EndDateTime { get; init; }
     public int RoomId { get; init; }
+    public string? TimeZone { get; init; }
 }
